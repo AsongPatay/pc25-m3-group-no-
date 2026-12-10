@@ -1,0 +1,26 @@
+
+# Executive Summary
+
+```{r exec-setup, include=FALSE}
+library(tidyverse); source("scripts/helpers.R")
+```
+
+**The problem.** [DRAFT, edit in your own words] Rice is the Philippines' staple, and provincial palay output and retail rice prices both affect food supply decisions. This project asks where palay yields fall short, what is associated with higher yields, and where the retail price of rice is heading over the next 12 months.
+
+**The data.**
+
+- **D1, palay production (PSA):** volume and area harvested by province, quarter and ecosystem, `r kr('year_first')` to `r kr('year_last')`, giving `r kr('n_rows')` province-quarter records across `r kr('n_provinces')` provinces.
+- **D2, weather (NASA POWER):** quarterly rainfall and temperature at each province centroid, joined to D1.
+- **D3, rice price (PSA):** national monthly retail price of regular milled rice, `r kr('d3_first')` to `r kr('d3_last')` (`r kr('d3_months')` months).
+- **D4, validation (PSA):** the same production tables for 2010 to 2016 (`r kr('n_rows_d4')` records), used to check that the results hold in an earlier period.
+
+**Key findings.**
+
+1. Irrigated palay averaged `r kr('yield_irrigated_mean')` t/ha against `r kr('yield_rainfed_mean')` t/ha for rainfed palay (test p-value `r kr('ecosystem_test_p')`). **[Write one sentence: what this means for the decision-maker.]**
+2. The regression model has an adjusted R-squared of `r kr('reg_adj_r2')`. Its error on unseen data is `r kr('reg_rmse_test')` t/ha (RMSE), and `r kr('d4_rmse')` t/ha on the 2010 to 2016 data. **[Write one sentence on what this means.]**
+3. The classification model for high-yield province-quarters reaches `r kr('logit_accuracy')` accuracy, `r kr('logit_sensitivity')` sensitivity and `r kr('logit_specificity')` specificity. **[Write one sentence on what this means.]**
+4. After controlling for rainfall, the irrigated versus rainfed yield gap is `r kr('ancova_adj_diff')` t/ha. **[Write one sentence on how the conclusion changed.]**
+5. The 12-month-ahead forecast for the retail price of regular milled rice is PHP `r kr('fc_12m_point')` per kg, with a 95% range of PHP `r kr('fc_12m_low95')` to `r kr('fc_12m_high95')`. **[Write one sentence on what the width of this range means.]**
+
+**Recommendations.** **[Write 3 to 5 short recommendations after Part I is done, each tied to a finding above.]**
+

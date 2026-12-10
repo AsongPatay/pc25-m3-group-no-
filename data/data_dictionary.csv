@@ -1,0 +1,18 @@
+dataset,variable,type,unit,description,source
+analysis_data,ecosystem,character,category,Palay ecosystem: Irrigated Palay or Rainfed Palay,PSA OpenSTAT
+analysis_data,province,character,category,"Province name (upper case, matched to the GADM list)",PSA OpenSTAT
+analysis_data,year,integer,year,Calendar year of the quarter,PSA OpenSTAT
+analysis_data,quarter,character,category,"Calendar quarter, Q1 (Jan-Mar) to Q4 (Oct-Dec)",PSA OpenSTAT
+analysis_data,production_mt,numeric,metric tons,"Volume of palay production in the province, ecosystem and quarter",PSA OpenSTAT
+analysis_data,area_ha,numeric,hectares,"Area harvested in the province, ecosystem and quarter",PSA OpenSTAT
+analysis_data,yield_t_ha,numeric,tons per hectare,Production divided by area harvested,Derived in 01_cleaning.R
+analysis_data,yield_outlier,logical,TRUE/FALSE,"TRUE if yield is outside the IQR fences (Q1 - 1.5 IQR, Q3 + 1.5 IQR); rows are kept",Derived in 01_cleaning.R
+analysis_data,rain_mm_day,numeric,mm per day,Mean daily rainfall over the quarter at the province centroid (PRECTOTCORR),NASA POWER
+analysis_data,rain_mm_quarter,numeric,mm,"Total rainfall over the quarter (daily mean times days in each month, summed)",Derived in 01_cleaning.R
+analysis_data,temp_c,numeric,degrees Celsius,Mean air temperature at 2 m over the quarter at the province centroid (T2M),NASA POWER
+d4_validation,(same variables as analysis_data),,,"Same structure for 2010-2016, used to check that results hold in another period",PSA OpenSTAT
+d3_timeseries,date,Date,date,First day of the month,PSA OpenSTAT
+d3_timeseries,price_php_kg,numeric,PHP per kg,National average retail price of regular milled rice,PSA OpenSTAT
+d5_province_coords,province,character,category,Province name from GADM level 1,GADM 4.1
+d5_province_coords,lat,numeric,degrees,Latitude of the province centroid,GADM 4.1
+d5_province_coords,lon,numeric,degrees,Longitude of the province centroid,GADM 4.1

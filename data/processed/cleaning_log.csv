@@ -1,0 +1,9 @@
+step,rows_before,rows_after,reason
+Remove duplicate rows (D1 volume),6104,6104,Exact duplicate records
+Remove duplicate rows (D1 area),6104,6104,Exact duplicate records
+"Join D1 volume + area, derive yield",6104,6104,yield = production / area harvested
+Keep province rows only (match to D5 list),6104,4536,Drop region and national totals
+Drop rows with missing production or zero area,4536,4000,Yield cannot be computed
+"Flag yield outliers with the IQR rule (kept, not removed)",4000,4000,Values are real PSA estimates; the yield_outlier flag lets analysts test with and without them
+Left join D1 with D2 (weather),4000,4000,Add rainfall and temperature
+Drop D3 months with no price,96,96,A time series needs a value for every month

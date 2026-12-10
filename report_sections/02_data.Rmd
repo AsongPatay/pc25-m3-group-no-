@@ -1,0 +1,30 @@
+
+# Data
+
+```{r data-setup, include=FALSE}
+library(tidyverse); library(knitr)
+```
+
+## Data inventory
+
+```{r data-inventory}
+inv <- read_csv("data/data_inventory.csv", show_col_types = FALSE)
+kable(select(inv, id, name, publisher, date_accessed, rows, cols, unit_of_observation, role),
+      caption = "Data inventory: every dataset used, its publisher, size and role.")
+```
+
+```{r data-links}
+kable(select(inv, id, url, join_key, license), caption = "Source links, join keys and licences.")
+```
+
+## Data dictionary
+
+```{r data-dictionary}
+dict <- read_csv("data/data_dictionary.csv", show_col_types = FALSE)
+kable(dict, caption = "Data dictionary: variable, type, unit, description and source.")
+```
+
+## How the datasets were joined
+
+D1 has two PSA tables, palay volume and palay area harvested. They are joined on province, ecosystem, year and quarter, and yield is derived as production divided by area. D5 (GADM province centroids) is used to keep provinces only and to request the D2 weather. D2 monthly rainfall and temperature are aggregated to calendar quarters and left-joined to D1 on province, year and quarter. D3 is the national monthly price series and stands alone for the time-series analysis. D4 uses the same PSA tables as D1 for 2010 to 2016 and is joined to D2 in the same way. After every join the row count was compared with the count before it, and rows that did not match were listed (see Part A).
+

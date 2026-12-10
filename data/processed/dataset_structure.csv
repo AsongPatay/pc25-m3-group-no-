@@ -1,0 +1,25 @@
+dataset,variable,type
+analysis_data (D1+D2),ecosystem,character
+analysis_data (D1+D2),province,character
+analysis_data (D1+D2),year,integer
+analysis_data (D1+D2),quarter,character
+analysis_data (D1+D2),production_mt,numeric
+analysis_data (D1+D2),area_ha,numeric
+analysis_data (D1+D2),yield_t_ha,numeric
+analysis_data (D1+D2),yield_outlier,logical
+analysis_data (D1+D2),rain_mm_day,numeric
+analysis_data (D1+D2),rain_mm_quarter,numeric
+analysis_data (D1+D2),temp_c,numeric
+d4_validation,ecosystem,character
+d4_validation,province,character
+d4_validation,year,integer
+d4_validation,quarter,character
+d4_validation,production_mt,numeric
+d4_validation,area_ha,numeric
+d4_validation,yield_t_ha,numeric
+d4_validation,yield_outlier,logical
+d4_validation,rain_mm_day,numeric
+d4_validation,rain_mm_quarter,numeric
+d4_validation,temp_c,numeric
+d3_timeseries,date,Date
+d3_timeseries,price_php_kg,numeric

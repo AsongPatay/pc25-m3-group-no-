@@ -1,0 +1,44 @@
+
+# Part I. Recommendations and Limitations
+
+```{r parti-setup, include=FALSE}
+library(tidyverse); library(knitr); source("scripts/helpers.R")
+```
+
+## Summary of results
+
+```{r parti-summary}
+tribble(
+  ~`Research question`, ~Method, ~`Key result`,
+  "RQ1 Irrigated vs rainfed yield", "Hypothesis tests (Part C)",
+    paste0("Irrigated ", kr("yield_irrigated_mean"), " t/ha vs rainfed ", kr("yield_rainfed_mean"), " t/ha; p = ", kr("ecosystem_test_p")),
+  "RQ2 What is associated with yield", "Multiple regression (Parts D, E)",
+    paste0("Adjusted R-squared ", kr("reg_adj_r2"), "; test RMSE ", kr("reg_rmse_test"), " t/ha; D4 RMSE ", kr("d4_rmse"), " t/ha"),
+  "RQ3 Identify high-yield province-quarters", "Logistic regression (Part F)",
+    paste0("Accuracy ", kr("logit_accuracy"), "; sensitivity ", kr("logit_sensitivity"), "; specificity ", kr("logit_specificity")),
+  "RQ4 Gap after controlling for rainfall", "ANCOVA (Part G)",
+    paste0("Adjusted irrigated vs rainfed difference ", kr("ancova_adj_diff"), " t/ha"),
+  "RQ5 Retail price next 12 months", "Time-series forecast (Part H)",
+    paste0("Point forecast PHP ", kr("fc_12m_point"), "/kg (95% range ", kr("fc_12m_low95"), " to ", kr("fc_12m_high95"), ")")
+) |> mutate(`What it means` = "[Write one sentence per row]") |>
+  kable(caption = "One-page summary: research question, method, key result and meaning.")
+```
+
+## Recommendations
+
+**[Write 3 to 5 recommendations here. Each one must name the specific result in Parts B to H that supports it, for example "Because irrigated palay yields X t/ha more (Part C), ...".]**
+
+## Limitations
+
+- **Data quality.** Production and area are PSA survey estimates, and the most recent quarters are preliminary. Yield is calculated from two separate tables, not measured directly.
+- **Weather measurement.** Rainfall and temperature are taken at one point per province (its centroid), which may not lie where rice is grown, so weather is measured with error. Weather is also summed by calendar quarter although planting seasons differ across provinces.
+- **Sample.** D1 covers 2018 to 2024 and D4 covers 2010 to 2016, and some provinces have few palay records, especially for rainfed land. Province boundaries changed over this period (for example, Maguindanao and Davao de Oro), which the alias table handles only approximately.
+- **Causation versus correlation.** The data are observational. The regression, logistic and ANCOVA results describe associations and do not show that irrigation or rainfall causes higher yield.
+- **Different levels.** D1 is provincial, while D3 is a national price series, so the forecast does not use yield or weather and cannot react to them.
+- **Forecast uncertainty.** The prediction interval widens with the forecast horizon, and events such as typhoons or import and tariff policy changes are not in the model.
+
+## Future work
+
+- Add provincial or regional rice prices so that price can be linked to local supply.
+- Use rice-growing area weather (for example, a gridded rainfall product masked to rice land) instead of a single centroid point.
+

@@ -1,0 +1,54 @@
+
+# Part A. Data Cleaning
+
+```{r parta-setup, include=FALSE}
+library(tidyverse); library(knitr); source("scripts/helpers.R")
+```
+
+The cleaning steps are in `scripts/01_cleaning.R`; this section shows what that script recorded.
+
+## Structure of the cleaned datasets
+
+```{r parta-structure}
+st <- read_csv("data/processed/dataset_structure.csv", show_col_types = FALSE)
+st |> group_by(dataset) |> summarise(variables = n(), types = paste(unique(type), collapse = ", ")) |>
+  kable(caption = "Number of variables and variable types in each cleaned dataset.")
+```
+
+## Missing values
+
+```{r parta-missing}
+na <- read_csv("data/processed/na_report.csv", show_col_types = FALSE)
+na |> filter(n_missing > 0) |> kable(caption = "Variables with missing values (PSA codes unavailable data as '..').")
+if (!any(na$n_missing > 0)) cat("No missing values were found in the raw D1 and D3 tables.")
+```
+
+Strategy, by variable:
+
+- **production_mt and area_ha:** rows where either is missing, or where area is zero, cannot give a yield, so they are removed rather than imputed. Imputing the inputs of a ratio would invent the quantity the project is about.
+- **Province, ecosystem, year, quarter:** these are the join keys. They have no missing values after cleaning.
+- **price_php_kg (D3):** months with no price are removed. If this leaves a gap, only the longest unbroken run of months is kept, because time-series models need consecutive months.
+- **Weather (D2):** rows with no weather match are kept and reported in the join step below; models drop them automatically.
+
+## Duplicates, data types and keys
+
+Exact duplicates were removed with `distinct()` (see the cleaning log). Numbers stored as text were converted with `parse_number()`, years were converted to integers and D3 dates to Date. Province names were upper-cased, stripped of the PSA hierarchy dots and bracketed notes, and matched to the GADM list. A small alias table handles provinces whose names differ between PSA and GADM (for example, Davao de Oro and Compostela Valley).
+
+```{r parta-unmatched}
+um <- read_csv("data/processed/unmatched_provinces.csv", show_col_types = FALSE)
+kable(um, caption = "PSA geographies with no match in the province list (region and national totals are expected here and were dropped).")
+```
+
+## Outliers
+
+Yield outliers flagged with the IQR rule: `r kr("n_outliers")` of `r kr("n_rows")` rows (fences: `r kr("outlier_low")` to `r kr("outlier_high")` t/ha).
+
+Decision: the flagged rows are **kept**. They are official PSA estimates, not entry errors, and removing them would drop whole province-quarters. The `yield_outlier` column lets any later model be re-fitted without them as a sensitivity check.
+
+## Cleaning log
+
+```{r parta-log}
+read_csv("data/processed/cleaning_log.csv", show_col_types = FALSE) |>
+  kable(caption = "Cleaning log: each step, rows before and after, and why.")
+```
+

@@ -1,0 +1,15 @@
+dataset,variable,n_missing,n,pct_missing
+D1 volume,ecosystem,0,6104,0
+D1 volume,province,0,6104,0
+D1 volume,year,0,6104,0
+D1 volume,quarter,0,6104,0
+D1 volume,production_mt,488,6104,8
+D1 volume,geo_level,0,6104,0
+D1 area,ecosystem,0,6104,0
+D1 area,province,0,6104,0
+D1 area,year,0,6104,0
+D1 area,quarter,0,6104,0
+D1 area,area_ha,488,6104,8
+D1 area,geo_level,0,6104,0
+D3 price,date,0,96,0
+D3 price,price_php_kg,0,96,0

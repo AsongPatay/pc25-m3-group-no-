@@ -1,0 +1,19 @@
+
+# Introduction
+
+## Problem statement
+
+[DRAFT, rewrite in your own words] Rice is the main staple of the Philippines, so how much palay each province harvests and what rice costs at retail both matter for food supply planning. Yields differ across provinces, seasons and growing conditions (irrigated or rainfed land, rainfall, temperature), and retail prices move month to month. This project builds an analytics system that describes these patterns, tests what is associated with higher yields, predicts which province-quarters are likely to be high-yield, and forecasts the national retail price of regular milled rice for the next 12 months.
+
+## Decision-maker
+
+[DRAFT, change if your group chose someone else] A rice program planner at the Department of Agriculture who needs to decide where to focus irrigation and support, and what to expect for rice prices.
+
+## Research questions
+
+1. Does palay yield differ between irrigated and rainfed land? (Parts B and C)
+2. Which factors, such as ecosystem, rainfall, temperature and season, are associated with palay yield, and does the model hold in an earlier period (D4)? (Parts D and E)
+3. Can province-quarters with above-median yield be identified from these factors? (Part F)
+4. Does the irrigated versus rainfed yield gap remain once rainfall is controlled for? (Part G)
+5. What will the national retail price of regular milled rice be over the next 12 months, and how uncertain is that forecast? (Part H)
+

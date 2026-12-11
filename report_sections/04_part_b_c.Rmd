@@ -1,6 +1,105 @@
+
 # Part B. Exploratory Data Analysis
 
-*(Pending Member 3 Part B section)*
+```{r partb-setup, include=FALSE}
+library(tidyverse); library(knitr)
+source("scripts/helpers.R")
+set.seed(2027)
+analysis <- read_csv("data/processed/analysis_data.csv", show_col_types = FALSE)
+theme_set(theme_minimal(base_size = 12))
+eco_cols <- c("Irrigated Palay" = "#1b9e77", "Rainfed Palay" = "#d95f02")
+num_vars <- c("yield_t_ha", "production_mt", "area_ha", "rain_mm_day", "rain_mm_quarter", "temp_c")
+```
+
+## Descriptive statistics
+
+The analysis data has `r nrow(analysis)` province-quarter-ecosystem records from `r n_distinct(analysis$province)` provinces, covering `r min(analysis$year)` to `r max(analysis$year)`.
+
+```{r partb-desc}
+desc <- analysis |> select(all_of(num_vars)) |>
+  pivot_longer(everything(), names_to = "variable") |>
+  group_by(variable) |>
+  summarise(n = sum(!is.na(value)), missing = sum(is.na(value)), mean = mean(value, na.rm = TRUE),
+            sd = sd(value, na.rm = TRUE), min = min(value, na.rm = TRUE),
+            q1 = quantile(value, .25, na.rm = TRUE), median = median(value, na.rm = TRUE),
+            q3 = quantile(value, .75, na.rm = TRUE), max = max(value, na.rm = TRUE), .groups = "drop") |>
+  arrange(match(variable, num_vars)) |>
+  mutate(across(where(is.numeric), \(x) round(x, 2)))
+kable(desc, caption = "Descriptive statistics of the numeric variables.")
+```
+
+```{r partb-cat}
+cat_tbl <- bind_rows(
+  analysis |> count(category = ecosystem) |> mutate(variable = "ecosystem", .before = 1),
+  analysis |> count(category = quarter)   |> mutate(variable = "quarter",   .before = 1),
+  analysis |> count(category = as.character(year)) |> mutate(variable = "year", .before = 1)) |>
+  mutate(percent = round(100 * n / nrow(analysis), 1))
+kable(cat_tbl, caption = "Counts of the categorical variables.")
+```
+
+```{r partb-cor}
+analysis |> select(all_of(num_vars)) |> cor(use = "pairwise.complete.obs") |> round(2) |>
+  kable(caption = "Correlation matrix of the numeric variables (Pearson).")
+```
+
+## Charts
+
+```{r partb-hist, fig.cap="Figure 1. Distribution of palay yield (dashed line = median)."}
+ggplot(analysis, aes(yield_t_ha)) +
+  geom_histogram(bins = 40, fill = "steelblue", colour = "white") +
+  geom_vline(xintercept = median(analysis$yield_t_ha), linetype = "dashed", colour = "red") +
+  labs(x = "Yield (t/ha)", y = "Number of records")
+```
+
+```{r partb-box, fig.cap="Figure 2. Yield by ecosystem."}
+ggplot(analysis, aes(ecosystem, yield_t_ha, fill = ecosystem)) +
+  geom_boxplot(show.legend = FALSE) + scale_fill_manual(values = eco_cols) +
+  labs(x = NULL, y = "Yield (t/ha)")
+```
+
+```{r partb-scatter, fig.cap="Figure 3. Quarterly rainfall against yield, by ecosystem."}
+ggplot(analysis, aes(rain_mm_quarter, yield_t_ha, colour = ecosystem)) +
+  geom_point(alpha = .25) + geom_smooth(method = "lm", se = FALSE) +
+  scale_colour_manual(values = eco_cols) +
+  labs(x = "Rainfall per quarter (mm)", y = "Yield (t/ha)", colour = NULL)
+```
+
+```{r partb-line, fig.cap="Figure 4. Mean yield by year and ecosystem."}
+analysis |> group_by(year, ecosystem) |> summarise(mean_yield = mean(yield_t_ha), .groups = "drop") |>
+  ggplot(aes(year, mean_yield, colour = ecosystem)) +
+  geom_line(linewidth = 1) + geom_point(size = 2) +
+  scale_colour_manual(values = eco_cols) + scale_x_continuous(breaks = 2018:2024) +
+  labs(x = "Year", y = "Mean yield (t/ha)", colour = NULL)
+```
+
+```{r partb-bar-q, fig.cap="Figure 5. Mean yield by quarter and ecosystem."}
+analysis |> group_by(quarter, ecosystem) |> summarise(mean_yield = mean(yield_t_ha), .groups = "drop") |>
+  ggplot(aes(quarter, mean_yield, fill = ecosystem)) +
+  geom_col(position = "dodge") + scale_fill_manual(values = eco_cols) +
+  labs(x = "Quarter", y = "Mean yield (t/ha)", fill = NULL)
+```
+
+```{r partb-bar-prov, fig.cap="Figure 6. Ten provinces with the highest mean yield (at least 20 records)."}
+analysis |> group_by(province) |> summarise(n = n(), mean_yield = mean(yield_t_ha), .groups = "drop") |>
+  filter(n >= 20) |> slice_max(mean_yield, n = 10) |>
+  ggplot(aes(reorder(province, mean_yield), mean_yield)) +
+  geom_col(fill = "steelblue") + coord_flip() +
+  labs(x = NULL, y = "Mean yield (t/ha)")
+```
+
+```{r partb-base, fig.cap="Figure 7. Base R plot: mean air temperature against yield, with a fitted line."}
+plot(analysis$temp_c, analysis$yield_t_ha, pch = 16, col = adjustcolor("steelblue", 0.3),
+     xlab = "Mean air temperature (C)", ylab = "Yield (t/ha)", main = "Temperature vs yield")
+abline(lm(yield_t_ha ~ temp_c, data = analysis), col = "red", lwd = 2)
+```
+
+## Observations
+
+- Yield is centred at a median of `r round(median(analysis$yield_t_ha), 2)` t/ha (IQR `r round(IQR(analysis$yield_t_ha), 2)`), and the histogram shows a few high values at the right tail (Figure 1).
+- Irrigated palay has a median yield of `r round(median(analysis$yield_t_ha[analysis$ecosystem == "Irrigated Palay"]), 2)` t/ha against `r round(median(analysis$yield_t_ha[analysis$ecosystem == "Rainfed Palay"]), 2)` t/ha for rainfed palay, and the two boxes overlap very little (Figure 2).
+- The correlation of rainfall per quarter with yield is `r round(cor(analysis$rain_mm_quarter, analysis$yield_t_ha, use = "complete.obs"), 2)` and of temperature with yield is `r round(cor(analysis$temp_c, analysis$yield_t_ha, use = "complete.obs"), 2)`, so the weather variables show a weak linear link to yield compared with ecosystem (Figures 3 and 7).
+- The gap between the two ecosystems is present in every year and every quarter (Figures 4 and 5).
+
 
 # Part C. Hypothesis Testing
 

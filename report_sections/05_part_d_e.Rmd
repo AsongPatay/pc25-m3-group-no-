@@ -1,0 +1,128 @@
+
+# Part D. Linear Regression
+
+```{r partd-setup, include=FALSE}
+library(tidyverse); library(knitr)
+source("scripts/helpers.R")
+set.seed(2027)
+prep <- function(df) df |>
+  drop_na(yield_t_ha, rain_mm_quarter, temp_c) |>
+  mutate(ecosystem = factor(ecosystem, levels = c("Rainfed Palay", "Irrigated Palay")),
+         quarter   = factor(quarter, levels = paste0("Q", 1:4)))
+analysis <- prep(read_csv("data/processed/analysis_data.csv", show_col_types = FALSE))
+d4       <- prep(read_csv("data/processed/d4_validation.csv", show_col_types = FALSE))
+idx   <- sample(nrow(analysis), size = round(0.7 * nrow(analysis)))
+train <- analysis[idx, ]
+test  <- analysis[-idx, ]
+rmse <- function(a, p) sqrt(mean((a - p)^2))
+mae  <- function(a, p) mean(abs(a - p))
+coef_tbl <- function(m) {
+  s <- summary(m)$coefficients; ci <- confint(m)
+  tibble(term = rownames(s), estimate = s[, 1], ci_low = ci[, 1], ci_high = ci[, 2], p_value = s[, 4]) |>
+    mutate(across(where(is.numeric), \(x) signif(x, 3)))
+}
+```
+
+The outcome is `yield_t_ha`. `production_mt` is not used as a predictor because yield is production divided by area, so it would leak the answer. `area_ha` is left out for the same reason, and `rain_mm_day` is left out because it carries the same information as `rain_mm_quarter`. The data were split 70/30 with `set.seed(2027)`.
+
+```{r partd-split}
+tibble(set = c("Training (70%)", "Test (30%)", "D4 validation (2010-2016)"),
+       rows = c(nrow(train), nrow(test), nrow(d4))) |> kable(caption = "Rows in each dataset.")
+```
+
+## Simple linear regression
+
+The numeric predictor with the strongest correlation with yield in the training set is used.
+
+```{r partd-simple}
+num_cand <- c("rain_mm_quarter", "temp_c")
+r_tab    <- map_dbl(num_cand, \(v) cor(train[[v]], train$yield_t_ha))
+best_num <- num_cand[which.max(abs(r_tab))]
+m1 <- lm(reformulate(best_num, "yield_t_ha"), data = train)
+kable(tibble(predictor = num_cand, correlation = round(r_tab, 3)), caption = "Correlation of each numeric predictor with yield (training set).")
+kable(coef_tbl(m1), caption = paste("Simple regression: yield on", best_num))
+```
+
+## Multiple linear regression
+
+```{r partd-multiple}
+m2 <- lm(yield_t_ha ~ ecosystem + rain_mm_quarter + temp_c, data = train)
+m3 <- lm(yield_t_ha ~ ecosystem + rain_mm_quarter + temp_c + quarter, data = train)
+kable(coef_tbl(m2), caption = "Model M2: ecosystem + rainfall + temperature.")
+kable(coef_tbl(m3), caption = "Model M3: M2 + quarter.")
+```
+
+## Model comparison
+
+The final model is chosen by the lowest AIC on the training set. The test set is used only to report performance.
+
+```{r partd-compare}
+models <- list("M1 simple" = m1, "M2 ecosystem + rain + temp" = m2, "M3 M2 + quarter" = m3)
+cmp <- imap_dfr(models, \(m, nm) tibble(
+  model = nm, predictors = length(coef(m)) - 1,
+  adj_r2 = summary(m)$adj.r.squared, AIC = AIC(m), BIC = BIC(m),
+  rmse_train = rmse(train$yield_t_ha, fitted(m)),
+  rmse_test  = rmse(test$yield_t_ha, predict(m, test)),
+  mae_test   = mae(test$yield_t_ha, predict(m, test)))) |>
+  mutate(across(where(is.numeric), \(x) round(x, 3)))
+kable(cmp, caption = "Model comparison. Errors are in t/ha.")
+final_name <- cmp$model[which.min(cmp$AIC)]
+final      <- models[[final_name]]
+reg_adj_r2    <- summary(final)$adj.r.squared
+reg_rmse_test <- rmse(test$yield_t_ha, predict(final, test))
+reg_mae_test  <- mae(test$yield_t_ha, predict(final, test))
+save_result("reg_adj_r2",    round(reg_adj_r2, 3))
+save_result("reg_rmse_test", round(reg_rmse_test, 3))
+```
+
+The final model is **`r final_name`**. Its adjusted R-squared is `r round(reg_adj_r2, 3)`. On the unseen test set its RMSE is `r round(reg_rmse_test, 3)` t/ha and its MAE is `r round(reg_mae_test, 3)` t/ha.
+
+## Check on the 2010 to 2016 data (D4)
+
+```{r partd-d4}
+d4_pred <- predict(final, newdata = d4)
+d4_rmse <- rmse(d4$yield_t_ha, d4_pred)
+d4_mae  <- mae(d4$yield_t_ha, d4_pred)
+save_result("d4_rmse", round(d4_rmse, 3))
+tibble(dataset = c("Test set (2018-2024)", "D4 (2010-2016)"),
+       rmse = round(c(reg_rmse_test, d4_rmse), 3), mae = round(c(reg_mae_test, d4_mae), 3),
+       mean_error = round(c(mean(test$yield_t_ha - predict(final, test)), mean(d4$yield_t_ha - d4_pred)), 3)) |>
+  kable(caption = "Prediction error on the test set and on the earlier period (mean_error = actual minus predicted, t/ha).")
+```
+
+On the 2010 to 2016 records the RMSE is `r round(d4_rmse, 3)` t/ha, compared with `r round(reg_rmse_test, 3)` t/ha on the test set.
+
+# Part E. Model Diagnostics and Ethics
+
+## Diagnostics of the final model
+
+```{r parte-plots, fig.height=7, fig.cap="Residuals vs fitted, normal Q-Q, scale-location and residuals vs leverage."}
+par(mfrow = c(2, 2)); plot(final); par(mfrow = c(1, 1))
+```
+
+```{r parte-tests}
+res <- residuals(final)
+sh  <- shapiro.test(if (length(res) > 5000) sample(res, 5000) else res)
+bp  <- lmtest::bptest(final)
+cd  <- cooks.distance(final)
+n_cd <- sum(cd > 4 / length(cd))
+v <- car::vif(final)
+vif_tbl <- if (is.matrix(v)) tibble(term = rownames(v), adjusted_gvif = v[, "GVIF^(1/(2*Df))"]) else tibble(term = names(v), adjusted_gvif = as.numeric(v))
+kable(tibble(check = c("Normality of residuals (Shapiro-Wilk)", "Constant variance (Breusch-Pagan)"),
+             statistic = round(c(sh$statistic, bp$statistic), 3),
+             p_value = signif(c(sh$p.value, bp$p.value), 3)), caption = "Assumption tests (alpha = 0.05).")
+kable(mutate(vif_tbl, adjusted_gvif = round(adjusted_gvif, 2)), caption = "Multicollinearity (values below about 2 are low).")
+ct <- lmtest::coeftest(final, vcov. = sandwich::vcovHC(final, type = "HC3"))
+kable(round(unclass(ct)[, 1:4], 4), caption = "Coefficients with heteroscedasticity-robust (HC3) standard errors.")
+```
+
+- **Normality:** Shapiro-Wilk gives p = `r signif(sh$p.value, 3)`. With about `r length(res)` records even small departures are flagged, so the Q-Q plot should be read alongside it.
+- **Constant variance:** Breusch-Pagan gives p = `r signif(bp$p.value, 3)`. Where this is below 0.05, the robust standard errors above are the ones to quote.
+- **Influential points:** `r n_cd` records have a Cook's distance above 4/n. They were kept, since they are real PSA estimates (see Part A).
+- **Independence:** the rows are province-quarters repeated over years, so residuals from the same province are probably correlated and the standard errors may be too small.
+- **Multicollinearity:** all adjusted GVIF values are listed above.
+
+## Ethics
+
+The data are public, aggregate statistics at province level. They contain no personal information on farmers, so privacy risk is low. The main risk is how the model is used. A model trained on province-quarter averages can make provinces with sparse or noisy records, especially rainfed areas, look like poor performers. If it were used to decide where irrigation or support goes, those provinces could be left out for reasons of data quality and not real need. Weather is measured at a single point per province and yield is derived from two survey tables, so both carry measurement error. The model shows associations and not causes, so it should not be used alone to claim that irrigation or rainfall causes higher yield. Its errors should be reported with its predictions, and any decision should be checked with local agricultural officers who know conditions on the ground. The data sources and AI assistance used in this work are disclosed in the report.
+

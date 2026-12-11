@@ -1,0 +1,15 @@
+# Part F. Logistic Regression
+
+A binary logistic regression model was fitted on a 70% stratified training split ($n = 2801$) to predict above-median palay yield (`yield_t_ha > 3.5` t/ha) using `ecosystem`, quarterly rainfall (`rain_mm_quarter`), and mean temperature (`temp_c`), excluding `production_mt` to prevent data leakage.
+
+- **Test Set Classification Metrics (30% Holdout, $n = 1199$):** Accuracy = 73.98%, Sensitivity = 76.13%, Specificity = 71.83%, Precision = 72.96%, ROC-AUC = 0.762.
+- **Odds Ratios:** Irrigated Palay exhibits an odds ratio of 7.74 (95% CI: [6.54, 9.17]) relative to Rainfed Palay, holding climate covariates constant.
+
+# Part G. ANCOVA
+
+One-way ANCOVA evaluated palay yield between Irrigated and Rainfed Palay while controlling for quarterly rainfall (`rain_mm_quarter`).
+
+- **Homogeneity of Regression Slopes:** Interaction term `ecosystem:rain_mm_quarter` yielded $p = 0.001303$.
+- **Adjusted Ecosystem Effect (Type III SS):** $F(1, 3997) = 1583.05$, $p = 6.079e-292$, partial $\eta^2 = 0.284$.
+- **Estimated Marginal Means:** Adjusted mean yield is 4 t/ha for Irrigated Palay vs. 3.03 t/ha for Rainfed Palay (adjusted difference = 0.97 t/ha).
+

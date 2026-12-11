@@ -1,0 +1,27 @@
+# Part B. Exploratory Data Analysis
+
+*(Pending Member 3 Part B section)*
+
+# Part C. Hypothesis Testing
+
+## Test 1: Irrigated vs. Rainfed Palay Yield (Welch's Two-Sample t-Test)
+- **Step 1 (Hypotheses):** $H_0: \mu_{\text{Irrigated}} = \mu_{\text{Rainfed}}$ vs. $H_1: \mu_{\text{Irrigated}} \neq \mu_{\text{Rainfed}}$ at $\alpha = 0.05$.
+- **Step 2 (Assumptions & Test):** Levene's test ($p = 0.000209$) indicates variance heterogeneity across ecosystems ($n = 4000$); thus, Welch's two-sample $t$-test is applied.
+- **Step 3 (Test Statistic):** $t(3962.6) = 39.938$.
+- **Step 4 (p-value & Effect Size):** $p = 1.994e-293$, Cohen's $d = 1.264$.
+- **Step 5 (Conclusion):** Irrigated Palay achieves a statistically significantly higher mean yield (4 t/ha) than Rainfed Palay (3.03 t/ha).
+
+## Test 2: Palay Yield Across Top 5 Provinces (One-Way ANOVA)
+- **Step 1 (Hypotheses):** $H_0: \mu_1 = \mu_2 = \mu_3 = \mu_4 = \mu_5$ vs. $H_1:$ at least one provincial mean yield differs at $\alpha = 0.05$.
+- **Step 2 (Assumptions & Test):** One-way ANOVA across the top 5 provinces by observation count, corroborated by Welch's heteroscedastic ANOVA ($p = 4.644e-09$).
+- **Step 3 (Test Statistic):** $F(4, 275) = 15.896$.
+- **Step 4 (p-value & Effect Size):** $p = 1.017e-11$, $\eta^2 = 0.188$.
+- **Step 5 (Conclusion):** Statistically significant yield differences exist across major rice-producing provinces.
+
+## Test 3: Ecosystem and High-Yield Tier Association (Chi-Square Test)
+- **Step 1 (Hypotheses):** $H_0:$ Ecosystem type and yield tier are independent vs. $H_1:$ they are associated at $\alpha = 0.05$.
+- **Step 2 (Assumptions & Test):** All expected cell frequencies exceed 5; Pearson's $\chi^2$ test of independence is used.
+- **Step 3 (Test Statistic):** $\chi^2(1) = 893.919$.
+- **Step 4 (p-value & Effect Size):** $p = 2.059e-196$, Cramér's $V = 0.473$.
+- **Step 5 (Conclusion):** Ecosystem classification is significantly associated with achieving above-median palay yield ($\ge 3.5$ t/ha).
+

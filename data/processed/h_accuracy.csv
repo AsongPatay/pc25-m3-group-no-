@@ -1,0 +1,4 @@
+model,specification,ME,RMSE,MAE,MAPE,MASE
+Seasonal naive,Seasonal naive method,-7.454,7.953,7.454,17.811,2.458
+ETS,"ETS(M,A,N)",-3.343,3.733,3.343,8.041,1.102
+ARIMA,"ARIMA(1,1,1)",-4.982,5.568,4.982,12.008,1.643

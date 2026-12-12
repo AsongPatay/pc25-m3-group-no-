@@ -1,0 +1,231 @@
+---
+title: "Rice Supply Analytics Dashboard"
+output:
+  flexdashboard::flex_dashboard:
+    theme: flatly
+    vertical_layout: scroll
+    source_code: embed
+---
+
+```{r setup, include=FALSE}
+# PAGE TITLES BELOW ARE PLACEHOLDERS. The course guide's four page names were not available when
+# this file was written: rename the four lines that are underlined with ===== to match the guide.
+library(flexdashboard); library(tidyverse); library(plotly); library(DT)
+source("scripts/helpers.R")
+set.seed(2027)
+
+analysis <- read_csv("data/processed/analysis_data.csv", show_col_types = FALSE)
+d3       <- read_csv("data/processed/d3_timeseries.csv",  show_col_types = FALSE)
+fc_file  <- "data/processed/h_forecast.csv"
+have_fc  <- file.exists(fc_file) && file.exists("data/processed/h_accuracy.csv") &&
+            file.exists("data/processed/h_model.csv")
+if (have_fc) {
+  fc   <- read_csv(fc_file, show_col_types = FALSE)
+  acc  <- read_csv("data/processed/h_accuracy.csv", show_col_types = FALSE)
+  info <- read_csv("data/processed/h_model.csv",    show_col_types = FALSE)
+}
+eco_cols <- c("Irrigated Palay" = "#1b9e77", "Rainfed Palay" = "#d95f02")
+dt_opts  <- list(pageLength = 10, scrollX = TRUE)
+```
+
+Overview
+=====================================================================
+
+Row
+---------------------------------------------------------------------
+
+### Province-quarter records
+
+```{r}
+valueBox(format(nrow(analysis), big.mark = ","), caption = "Province-quarter records (D1 + D2)", icon = "fa-table", color = "primary")
+```
+
+### Provinces
+
+```{r}
+valueBox(n_distinct(analysis$province), caption = "Provinces", icon = "fa-map", color = "primary")
+```
+
+### Median yield
+
+```{r}
+valueBox(paste(round(median(analysis$yield_t_ha, na.rm = TRUE), 2), "t/ha"), caption = "Median palay yield", icon = "fa-leaf", color = "success")
+```
+
+### Price forecast, 12 months ahead
+
+```{r}
+valueBox(paste0("PHP ", kr("fc_12m_point")), caption = "Retail price of regular milled rice, 12 months ahead (per kg)", icon = "fa-line-chart", color = "warning")
+```
+
+Row
+---------------------------------------------------------------------
+
+### National retail price of regular milled rice (PHP per kg)
+
+```{r}
+plot_ly(d3, x = ~date, y = ~price_php_kg, type = "scatter", mode = "lines", name = "Observed",
+        line = list(color = "#2c3e50")) |>
+  layout(xaxis = list(title = ""), yaxis = list(title = "PHP per kg"))
+```
+
+### Yield by ecosystem (t/ha)
+
+```{r}
+plot_ly(analysis, x = ~ecosystem, y = ~yield_t_ha, color = ~ecosystem, colors = eco_cols, type = "box") |>
+  layout(xaxis = list(title = ""), yaxis = list(title = "Yield (t/ha)"), showlegend = FALSE)
+```
+
+Yield
+=====================================================================
+
+Row
+---------------------------------------------------------------------
+
+### Mean yield by year and ecosystem
+
+```{r}
+analysis |> group_by(year, ecosystem) |> summarise(mean_yield = mean(yield_t_ha, na.rm = TRUE), .groups = "drop") |>
+  plot_ly(x = ~year, y = ~mean_yield, color = ~ecosystem, colors = eco_cols, type = "scatter", mode = "lines+markers") |>
+  layout(xaxis = list(title = "Year", dtick = 1), yaxis = list(title = "Mean yield (t/ha)"))
+```
+
+### Mean yield by quarter and ecosystem
+
+```{r}
+analysis |> group_by(quarter, ecosystem) |> summarise(mean_yield = mean(yield_t_ha, na.rm = TRUE), .groups = "drop") |>
+  plot_ly(x = ~quarter, y = ~mean_yield, color = ~ecosystem, colors = eco_cols, type = "bar") |>
+  layout(barmode = "group", xaxis = list(title = ""), yaxis = list(title = "Mean yield (t/ha)"))
+```
+
+Row
+---------------------------------------------------------------------
+
+### Rainfall and yield (random sample of up to 2,000 records)
+
+```{r}
+analysis |> drop_na(rain_mm_quarter, yield_t_ha) |> slice_sample(n = min(2000, nrow(analysis))) |>
+  plot_ly(x = ~rain_mm_quarter, y = ~yield_t_ha, color = ~ecosystem, colors = eco_cols,
+          type = "scatter", mode = "markers", alpha = 0.5, text = ~paste(province, year, quarter), hoverinfo = "text+x+y") |>
+  layout(xaxis = list(title = "Rainfall per quarter (mm)"), yaxis = list(title = "Yield (t/ha)"))
+```
+
+### Mean yield by province
+
+```{r}
+analysis |> group_by(province, ecosystem) |>
+  summarise(records = n(), mean_yield = round(mean(yield_t_ha, na.rm = TRUE), 2), .groups = "drop") |>
+  arrange(desc(mean_yield)) |>
+  datatable(rownames = FALSE, filter = "top", options = dt_opts, colnames = c("Province", "Ecosystem", "Records", "Mean yield (t/ha)"))
+```
+
+Models
+=====================================================================
+
+Row
+---------------------------------------------------------------------
+
+### Irrigated mean yield
+
+```{r}
+valueBox(paste(kr("yield_irrigated_mean"), "t/ha"), caption = "Irrigated palay, mean yield", icon = "fa-tint", color = "success")
+```
+
+### Rainfed mean yield
+
+```{r}
+valueBox(paste(kr("yield_rainfed_mean"), "t/ha"), caption = "Rainfed palay, mean yield", icon = "fa-cloud", color = "warning")
+```
+
+### Regression test error
+
+```{r}
+valueBox(paste(kr("reg_rmse_test"), "t/ha"), caption = "Regression RMSE on the test set", icon = "fa-bar-chart", color = "primary")
+```
+
+### Classification accuracy
+
+```{r}
+valueBox(kr("logit_accuracy"), caption = "Logistic regression accuracy (high-yield province-quarters)", icon = "fa-check-circle", color = "primary")
+```
+
+Row
+---------------------------------------------------------------------
+
+### Key results saved by the group
+
+```{r}
+keys <- c(yield_irrigated_mean = "Mean yield, irrigated (t/ha)", yield_rainfed_mean = "Mean yield, rainfed (t/ha)",
+          ecosystem_test_p = "Irrigated vs rainfed test, p-value", reg_adj_r2 = "Regression adjusted R-squared",
+          reg_rmse_test = "Regression test RMSE (t/ha)", d4_rmse = "Regression RMSE on 2010-2016 data (t/ha)",
+          logit_accuracy = "Logistic accuracy", logit_sensitivity = "Logistic sensitivity",
+          logit_specificity = "Logistic specificity", ancova_adj_diff = "ANCOVA adjusted difference (t/ha)")
+tibble(Result = unname(keys), Value = map_chr(names(keys), kr)) |>
+  datatable(rownames = FALSE, options = list(pageLength = 12, dom = "t"))
+```
+
+Price forecast
+=====================================================================
+
+Row
+---------------------------------------------------------------------
+
+### Point forecast, 12 months ahead
+
+```{r}
+valueBox(paste0("PHP ", kr("fc_12m_point")), caption = "Per kg", icon = "fa-line-chart", color = "warning")
+```
+
+### 95% lower bound
+
+```{r}
+valueBox(paste0("PHP ", kr("fc_12m_low95")), caption = "Per kg", icon = "fa-arrow-down", color = "info")
+```
+
+### 95% upper bound
+
+```{r}
+valueBox(paste0("PHP ", kr("fc_12m_high95")), caption = "Per kg", icon = "fa-arrow-up", color = "info")
+```
+
+Row
+---------------------------------------------------------------------
+
+### Observed price and 12-month forecast with 80% and 95% intervals
+
+```{r}
+if (have_fc) {
+  plot_ly() |>
+    add_ribbons(data = fc, x = ~date, ymin = ~lo95, ymax = ~hi95, name = "95% interval",
+                fillcolor = "rgba(70,130,180,0.2)", line = list(color = "transparent")) |>
+    add_ribbons(data = fc, x = ~date, ymin = ~lo80, ymax = ~hi80, name = "80% interval",
+                fillcolor = "rgba(70,130,180,0.35)", line = list(color = "transparent")) |>
+    add_lines(data = d3, x = ~date, y = ~price_php_kg, name = "Observed", line = list(color = "#2c3e50")) |>
+    add_lines(data = fc, x = ~date, y = ~point, name = "Forecast", line = list(color = "steelblue")) |>
+    layout(xaxis = list(title = ""), yaxis = list(title = "PHP per kg"))
+} else {
+  htmltools::p("The forecast files are not in data/processed/ yet (run section 7 of the notebook and sync).")
+}
+```
+
+Row
+---------------------------------------------------------------------
+
+### Forecast table (PHP per kg)
+
+```{r}
+if (have_fc) {
+  fc |> transmute(Month = format(date, "%b %Y"), `Point forecast` = round(point, 2), `Low 80%` = round(lo80, 2),
+                  `High 80%` = round(hi80, 2), `Low 95%` = round(lo95, 2), `High 95%` = round(hi95, 2)) |>
+    datatable(rownames = FALSE, options = list(pageLength = 12, dom = "t"))
+}
+```
+
+### Holdout accuracy of the three models
+
+```{r}
+if (have_fc) {
+  acc |> select(Model = model, Specification = specification, RMSE, MAE, `MAPE (%)` = MAPE, MASE) |>
+    datatable(rownames = FALSE, options = list(dom = "t"))
+}
+```

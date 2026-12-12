@@ -1,0 +1,125 @@
+# Part H. Time-Series Forecasting
+
+```{r parth-setup, include=FALSE}
+library(tidyverse); library(knitr); source("scripts/helpers.R")
+theme_set(theme_minimal(base_size = 12))
+need <- c("d3_timeseries.csv", "h_decomposition.csv", "h_accuracy.csv", "h_holdout.csv",
+          "h_residuals.csv", "h_forecast.csv", "h_model.csv")
+miss <- need[!file.exists(file.path("data/processed", need))]
+if (length(miss) > 0) stop("Part H needs these files in data/processed/: ", paste(miss, collapse = ", "),
+                           ". Run section 7 of the notebook and sync().")
+rd     <- function(f) read_csv(file.path("data/processed", f), show_col_types = FALSE)
+d3     <- rd("d3_timeseries.csv");  decomp <- rd("h_decomposition.csv")
+acc    <- rd("h_accuracy.csv");     hold   <- rd("h_holdout.csv")
+resid  <- rd("h_residuals.csv");    fc     <- rd("h_forecast.csv");  info <- rd("h_model.csv")
+mon    <- function(x) format(x, "%B %Y")
+best   <- info$model
+best_r <- acc[acc$model == best, ]
+naive  <- acc[acc$model == "Seasonal naive", ]
+```
+
+## Data and approach
+
+The series is D3, the national monthly retail price of regular milled rice. It has `r nrow(d3)` consecutive months, from `r mon(min(d3$date))` to `r mon(max(d3$date))`. The price ranged from PHP `r round(min(d3$price_php_kg), 2)` to PHP `r round(max(d3$price_php_kg), 2)` per kg, with a mean of PHP `r round(mean(d3$price_php_kg), 2)`.
+
+The last `r info$n_holdout` months (`r mon(min(hold$date))` to `r mon(max(hold$date))`) were held out. Three models were fitted on the earlier `r info$n_train` months and compared on the holdout:
+
+- **Seasonal naive**, a benchmark that repeats the value from the same month one year earlier.
+- **ETS**, exponential smoothing with the error, trend and seasonal form chosen automatically (`ets()`).
+- **ARIMA**, with the orders chosen automatically by AICc (`auto.arima()`).
+
+The model with the lowest holdout RMSE was kept, checked for residual autocorrelation, refitted on all `r info$n_total` months with the same specification, and used for the forecast of January to December 2026. All code uses `set.seed(2027)`; the code is in section 7 of the group notebook.
+
+## Decomposition
+
+The series was split into trend, seasonal and remainder parts with STL (`stl()`, periodic seasonality, robust fitting).
+
+```{r parth-decomp, fig.cap="Figure H1. STL decomposition of the monthly rice price (PHP per kg)."}
+decomp |>
+  pivot_longer(c(observed, trend, seasonal, remainder), names_to = "part", values_to = "value") |>
+  mutate(part = factor(part, levels = c("observed", "trend", "seasonal", "remainder"))) |>
+  ggplot(aes(date, value)) + geom_line(colour = "steelblue") +
+  facet_wrap(~part, ncol = 1, scales = "free_y") + labs(x = NULL, y = "PHP per kg")
+```
+
+```{r parth-season}
+by_month <- decomp |> mutate(month = factor(format(date, "%b"), levels = month.abb)) |>
+  group_by(month) |> summarise(seasonal = mean(seasonal), .groups = "drop")
+hi <- by_month[which.max(by_month$seasonal), ]; lo <- by_month[which.min(by_month$seasonal), ]
+```
+
+The trend component went from PHP `r round(first(decomp$trend), 2)` to PHP `r round(last(decomp$trend), 2)` per kg over the period. The strength of the trend is `r round(info$trend_strength, 2)` and the strength of the seasonality is `r round(info$seasonal_strength, 2)` (both on a 0 to 1 scale). The seasonal component is highest in `r hi$month` (`r sprintf("%+.2f", hi$seasonal)` PHP/kg) and lowest in `r lo$month` (`r sprintf("%+.2f", lo$seasonal)` PHP/kg).
+
+**[Write one or two sentences on what the trend and the seasonal pattern mean for rice prices.]**
+
+## Holdout accuracy
+
+```{r parth-acc}
+acc |> select(Model = model, Specification = specification, ME, RMSE, MAE, `MAPE (%)` = MAPE, MASE) |>
+  kable(caption = "Accuracy of the three models on the 12 held-out months (PHP per kg; lower is better, except that ME is the mean of actual minus forecast).")
+```
+
+```{r parth-hold, fig.cap="Figure H2. The last 12 months: actual price (grey) against the three models' forecasts."}
+ggplot() +
+  geom_line(data = filter(d3, date >= max(date) %m-% months(35)) |> rename(price = price_php_kg),
+            aes(date, price), colour = "grey30", linewidth = 1) +
+  geom_line(data = hold, aes(date, forecast, colour = model), linewidth = 1) +
+  labs(x = NULL, y = "PHP per kg", colour = "Model")
+```
+
+The model with the lowest RMSE is **`r best`** (`r best_r$specification`): RMSE `r best_r$RMSE`, MAE `r best_r$MAE` and MAPE `r best_r$MAPE`%. The seasonal naive benchmark has an RMSE of `r naive$RMSE`.
+
+**[Write one sentence on why this model was kept and what its error means in PHP per kg.]**
+
+## Residual check
+
+The residuals of the kept model on the training months (one-step-ahead errors) were checked for autocorrelation and normality.
+
+```{r parth-resid, fig.height=3.2, fig.cap=c("Figure H3a. Residuals of the kept model over time.", "Figure H3b. Autocorrelation (ACF) of the residuals; dashed lines are the 95% limits.", "Figure H3c. Histogram of the residuals.")}
+a  <- acf(resid$residual, lag.max = 24, plot = FALSE)
+ci <- 1.96 / sqrt(nrow(resid))
+ggplot(resid, aes(date, residual)) + geom_line(colour = "steelblue") +
+  geom_hline(yintercept = 0, linetype = "dashed") + labs(x = NULL, y = "Residual")
+tibble(lag = a$lag[-1], acf = a$acf[-1]) |>
+  ggplot(aes(lag, acf)) + geom_col(width = 0.15, fill = "steelblue") +
+  geom_hline(yintercept = c(-ci, ci), linetype = "dashed", colour = "red") +
+  labs(x = "Lag (months)", y = "ACF")
+ggplot(resid, aes(residual)) + geom_histogram(bins = 20, fill = "steelblue", colour = "white") +
+  labs(x = "Residual", y = "Count")
+```
+
+- **Autocorrelation (Ljung-Box, `r info$lb_lag` lags):** Q* = `r round(info$lb_stat, 2)` on `r info$lb_df` degrees of freedom, p = `r signif(info$lb_p, 3)`. `r if (info$lb_p > 0.05) "At the 5% level there is no significant autocorrelation left in the residuals." else "At the 5% level there is significant autocorrelation left in the residuals, so the model has not captured all of the pattern in the series."`
+- **Normality (Shapiro-Wilk):** p = `r signif(info$shapiro_p, 3)`. `r if (info$shapiro_p > 0.05) "The residuals are consistent with a normal distribution, which the prediction intervals assume." else "The residuals depart from normality, so the prediction intervals should be read as approximate."`
+
+**[Write the group's reading of the residual check, in one or two sentences.]**
+
+## Forecast for January to December 2026
+
+The kept model was refitted on all `r info$n_total` months (`r info$specification`) and used to forecast the next 12 months with 80% and 95% prediction intervals.
+
+```{r parth-fc-table}
+fc |> mutate(Month = format(date, "%b %Y")) |>
+  select(Month, `Point forecast` = point, `Low 80%` = lo80, `High 80%` = hi80, `Low 95%` = lo95, `High 95%` = hi95) |>
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |>
+  kable(caption = "Forecast of the national retail price of regular milled rice (PHP per kg).")
+```
+
+```{r parth-fc-plot, fig.cap="Figure H4. Observed price and the 12-month forecast with 80% (dark band) and 95% (light band) prediction intervals."}
+ggplot() +
+  geom_ribbon(data = fc, aes(date, ymin = lo95, ymax = hi95), fill = "steelblue", alpha = 0.2) +
+  geom_ribbon(data = fc, aes(date, ymin = lo80, ymax = hi80), fill = "steelblue", alpha = 0.35) +
+  geom_line(data = d3, aes(date, price_php_kg), colour = "grey30", linewidth = 1) +
+  geom_line(data = fc, aes(date, point), colour = "steelblue", linewidth = 1) +
+  labs(x = NULL, y = "PHP per kg")
+```
+
+```{r parth-fc-text}
+dec    <- fc[nrow(fc), ]
+change <- 100 * (dec$point / last(d3$price_php_kg) - 1)
+```
+
+The 12-month-ahead forecast, for `r mon(dec$date)`, is **PHP `r kr("fc_12m_point")` per kg**, with a 95% prediction interval of PHP `r kr("fc_12m_low95")` to `r kr("fc_12m_high95")` (80% interval: PHP `r round(dec$lo80, 2)` to `r round(dec$hi80, 2)`). The last observed price, for `r mon(max(d3$date))`, was PHP `r round(last(d3$price_php_kg), 2)` per kg, so the point forecast is `r sprintf("%+.1f", change)`% from the last observed month. The 95% interval is `r round(fc$hi95[1] - fc$lo95[1], 2)` PHP/kg wide in the first forecast month and `r round(dec$hi95 - dec$lo95, 2)` PHP/kg wide in the last.
+
+**[Write one sentence on what the width of this range means for the decision-maker.]**
+
+The intervals come from the model's past errors and assume they continue in the same way. They do not allow for events outside the series such as typhoons, or import and tariff changes (see Part I).

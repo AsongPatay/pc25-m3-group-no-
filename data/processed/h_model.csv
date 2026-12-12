@@ -1,0 +1,2 @@
+model,specification,n_total,n_train,n_holdout,lb_lag,lb_fitdf,lb_stat,lb_df,lb_p,shapiro_p,trend_strength,seasonal_strength
+ETS,"ETS(M,A,N)",96,84,12,16,2,5.73777165357572,14,0.9726742115985978,2.2599091319392377e-11,0.9276116723675452,0.01891209983821107
